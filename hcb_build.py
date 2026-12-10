@@ -100,7 +100,7 @@ cha_list={
 	'小黑':[0x00000004,'小黑',{}],
 	'春':[0x000000DC,'春',{}],
 	'千和':[0x000001B4,'千和',{}],
-	'姫织':[0x0000028C,'姫织',{}],
+	'姬织':[0x0000028C,'姬织',{}],
 	'真白':[0x00000362,'真白',{}],
 	'十夜':[0x0000043A,'十夜',{}],
 	'朝日':[0x00000512,'朝日',{}],
@@ -328,7 +328,7 @@ def efset(inputlist):
 			if ef_num not in inputrange:
 				ef_num=0
 		except Exception as e:
-			ef08_num=0
+			ef_num=0
 		return_bytes+=pushint(ef_num)
 		return_bytes+=pushnil(2)
 	return_bytes+=call_function(function_offset)
@@ -1704,6 +1704,10 @@ def line_to_hcb(script):
 				result=v3dset(inputlist[1:])
 				return_bytes+=result
 				length_now+=len(result)
+			elif inputlist[0]=='ef':
+				result=efset(inputlist[1:])
+				return_bytes+=result
+				length_now+=len(result)
 			elif inputlist[0]=='shake':
 				result=shakeset(inputlist[1:])
 				return_bytes+=result
@@ -1820,8 +1824,8 @@ def line_to_hcb(script):
 				new_off+=length_now
 				return_bytes+=b'\x01\x00\x00'
 				length_now+=3
-				return_bytes+=effectset([0,1000])
-				length_now+=len(effectset([0,1000]))
+				#return_bytes+=effectset([0,1000])
+				#length_now+=len(effectset([0,1000]))
 				
 			elif inputlist[0]=='end':
 				isend+=1
