@@ -1,23 +1,13 @@
-import struct
-list_set={
-	'bg':['背景','具体调用function手动列表'],
-	'bgm':['BGM','调用function改为直接现场引入'],
-	'se':['音效','f_0003FC09'],
-	'msg':['对话框位置','f_000349F2，(1,-1)居中，(0,nil)通常'],
-	'cha':['角色栏','SPEAK部分，顺便调用语音'],
-	'dia':['对话内容','f_00038348'],
-	'cg':['CG图','现场引入'],
-	'sel_start':['选项基底文字',''],
-	'sel':['选项内容','f_00057F2E'],
-	'sel_end':['选项结束标志','f_0005802C'],
-	'effect':['过场','f_0003DF65'],
-}
+from basic_vm import *
+
+# 支持的脚本命令包括：背景/BGM/音效、对话框与正文、角色语音、
+# CG、选项、转场、立绘、镜头运动、章节选择及成就鉴赏等。
+# 具体命令入口集中在 line_to_hcb()，不再维护一份容易过期的 list_set。
 
 base_off=0x0008AEC7
 new_off=int(base_off)
 str_code='gbk'
-header_bytes=b'\x01\x00\x00\x0C\x00\x02\x39\x68\x03\x00\x0C\x01\x19\x0E\x03\xA1\xA1\x00\x02\x60\x68\x03\x00\x0E\x03\xA1\xA1\x00\x02\xD2\x8B\x03\x00\x0C\x02\x0C\x04\x0C\x01\x0C\x01\x08\x02\x7A\x67\x03\x00\x0C\x0D\x08\x08\x08\x08\x02\x7A\x67\x03\x00\x0C\x00\x0B\xE8\x03\x08\x08\x08\x08\x08\x08\x08\x02\x5A\x11\x04\x00'
-ender_bytes=b'\x0C\x00\x08\x02\xF1\x49\x03\x00\x0B\xE8\x03\x02\x95\x06\x04\x00\x02\x23\x54\x00\x00\x0C\x00\x0B\xE8\x03\x08\x08\x08\x08\x08\x08\x08\x02\x5A\x11\x04\x00\x0B\xDC\x05\x08\x08\x08\x08\x08\x08\x02\x74\x0E\x04\x00\x02\x49\x05\x04\x00\x02\x23\x54\x00\x00\x0C\x01\x08\x08\x02\x63\x0D\x04\x00\x04'
+
 bg_list={
 	1:['ゆめのねどこ·奥座敷',0x00005579],
 	2:['ゆめのねどこ·店先',0x00005727],
@@ -124,460 +114,80 @@ def debughex(value):
 	return n.to_bytes(length, 'big')
 	
 
-
-##计划在下方完成字节码的对应，且按顺序整理
-import struct
-str_code='gbk'
-#0x01函数初始化
-argnum=0
-localnum=0
-def function_def(n1=0,n2=0):
-	global argnum
-	global localnum
-	#n1为外部入参数量，n2为临时设定变量数量
-	return_bytes=b''
-	if type(n1)!=int or type(n2)!=int:
-		print('需要输入整数')
-		return(return_bytes)
-	else:
-		if n1>100 or n2>100:
-			print('数量太大了')
-			return(return_bytes)
-	
-	argnum=n1
-	localnum=n2
-	return_bytes=b'\x01'
-	return_bytes+=n1.to_bytes()
-	return_bytes+=n2.to_bytes()
-	return (return_bytes)
-
-#0x02函数调用
-def call_function(input_function_off):
-	return_bytes=b''
-	
-	try:
-		func_off=int(input_function_off)
-		return_bytes+=b'\x02'
-		return_bytes+=func_off.to_bytes(4,'little')
-	except Exception as e:
-		print('输入的不是正确的地址')
-	return(return_bytes)
+# 基础 VM 编码函数由 basic_vm.py 提供。
+# 跳转标签与地址回填继续由本文件维护，避免两套 jmp_tem/jmp_real 状态分裂。
+def _global_value(n):
+	if n is None or n=='nil':
+		return pushnil()
+	if n is True or n=='true':
+		return pushtrue()
+	return pushint(int(n))
 
 
-#0x03syscall调用
-base_hcb='base/base.chb'
-#写入syscall表
-with open(base_hcb,'rb') as basehcb:
-	data=basehcb.read()
-	a=data[0:4]
-	a_num=int.from_bytes(a,'little')
-	offset=a_num+10
-	title_length=data[offset]
-	offset+=(title_length+1)
-	syscall_count=int.from_bytes(data[offset:offset+2],'little')
-	offset+=2
-	syscall_list=[]
-	for _ in range(syscall_count):
-		offset += 1
-		name_length = data[offset]
-		offset += 1
-		raw_name = data[offset:offset + name_length]
-		offset += name_length
-		# 删除结尾0x00后解码。
-		syscall_list.append(
-			raw_name.rstrip(b"\x00").decode(str_code)
-		)
-def syscall(in_put):
-	return_bytes=b''
-	if in_put in syscall_list:
-		return_bytes+=b'\x03'
-		syscall_num=syscall_list.index(in_put)
-		return_bytes+=syscall_num.to_bytes(2,'little')
-	else:
-		try:
-			n=int(in_put)
-			return_bytes+=b'\x03'
-			return_bytes+=n.to_bytes(2,'little')
-		except Exception as e:
-			print('输出了错误的syscall编号或具体名称')
-	return (return_bytes)
-
-#0x04直接返回
-def ret():
-	return_bytes=b'\x04'
-	return(return_bytes)
-
-#0x05带值返回
-def ret_v():
-	return_bytes=b'\x05'
-	return(return_bytes)
-
-#0x06与0x07，跳转设置
-jmp_tem={}
-jmp_real={}
-tem_label=int(0xffffffff)
-
-def jmpset(inputlist):
-	global jmp_tem
-	global tem_label
-	return_bytes=b''
-	#预期输入：跳转方式，跳转目标如[jump,::label1]
-	#选项内用[jz,::sel_targetn]之类的方式
-	if inputlist[0]=='jump':
-		return_bytes+=b'\x06'
-	else:
-		return_bytes+=b'\x07'
-	if inputlist[-1] in jmp_tem:
-		#使用已有占位字节
-		return_bytes+=jmp_tem[inputlist[-1]]
-	else:
-		#注册临时占位字节
-		tmp_off=tem_label.to_bytes(4,'little')
-		return_bytes+=tmp_off
-		jmp_tem[inputlist[-1]]=tmp_off
-		tem_label-=1
-	print(return_bytes)
-	return (return_bytes)
-
-def label_load(inputlabel,n):
-	#预期输入：目标标签如::label1。
-	#手动输入标签坐标，一般情况下有预设记录
-	global jmp_real
-	if inputlabel not in jmp_real:
-		jmp_real[inputlabel]=n.to_bytes(4,'little') 
-	
-	return None
-
-def jmpreplace(inputbytes):
-	global return_bytes
-	for i in jmp_tem:
-		if i not in jmp_real:
-			print(f'有未定义的jump目标：{i}')
-			break
-		else:
-			print(jmp_real[i])
-			inputbytes=inputbytes.replace(jmp_tem[i],jmp_real[i])
-	
-	return (inputbytes)
-
-#连续写入0x08
-def pushnil(n=1):
-	try:
-		nil_num=int(n)
-	except Exception as e:
-		raise(f'需要写入一个整数，当前写入内容为{n}')
-	if nil_num<1:
-		nil_num=1
-	nil_bytes=b'\x08'
-	return_bytes=nil_bytes*nil_num
-	return(return_bytes)
-	
-#0x09
-def pushtrue():
-	return(b'\x09')
-
-#0x0A,0x0B,0x0C，带符号整数写入
-def pushint(inputint):
-	return_bytes=b''
-	iint=int(inputint)
-	if -128<=iint<=127:
-		return_bytes+=b'\x0c'
-		return_bytes+=iint.to_bytes(1,'little',signed=True)
-	elif -32768<=iint<=32767:
-		return_bytes+=b'\x0b'
-		return_bytes+=iint.to_bytes(2,'little',signed=True)
-	elif -2147483648<=iint<=2147483647:
-		return_bytes+=b'\x0a'
-		return_bytes+=iint.to_bytes(4,'little',signed=True)
-	else:
-		print('输入数字过大，请检查')
-		return(return_bytes)
-	return(return_bytes)
-
-#0x0D，浮点数输入
-
-def push_float(inputfloat):
-	return_bytes=b''
-	try:
-		return_bytes+=b'\x0D'
-		value=float(inputfloat)
-		return_bytes+=struct.pack('<f',value)
-	except Exception as e:
-		print('输入的不是浮点数')
-	return(return_bytes)
-
-#0x0E，字符串写入
-def pushstr(inputtext):
-	return_bytes=b''
-	try:
-		str_bytes=inputtext.encode(str_code)
-	except Exception as e:
-		print(f'在“inputtext”中含有{str_code}不支持的字符')
-		return (return_bytes)
-	length=len(str_bytes)+1
-	if length>255:
-		print('字符串过长')
-	else:
-		return_bytes+=b'\x0e'
-		return_bytes+=length.to_bytes()
-		return_bytes+=str_bytes
-		return_bytes+=b'\x00'
-	return(return_bytes)
-
-#0x0F，以全局变量为入参
-def pushglobal(n):
-	return_bytes=b''
-	iint=int(n)
-	if 0<=iint<32767:
-		return_bytes+=b'\x0F'
-		return_bytes+=iint.to_bytes(2,'little')
-	else:
-		print('数字过大')
-	return (return_bytes)
-
-#0x10调用栈上内容
-def push_stack(s):
-	global argnum
-	global localnum
-	return_bytes=b''
-	#s为'a1'或者'l0'
-	if s[0]=='a':
-		if int(s[1:])<=argnum:
-			n_input=254+int(s[1:])-argnum
-		else:
-			print('超出范围了')
-			n_input=254
-	elif s[0]=='l':
-		if int(s[1:])<localnum:
-			n_input=int(s[1:])
-		else:
-			print('超出范围了')
-			n_input=0
-	return_bytes+=b'\x10'
-	return_bytes+=n_input.to_bytes()
-	return return_bytes
-
-#0x11，全局变量表调用
-def push_global_table(global_num,index_num):
-	try:
-		i=int(index_num)
-		g=int(global_num)
-	except Exception as e:
-		print('需要输入正整数')
-	if i<0 or g<0:
-		print('需要输入正整数')
-	if i>500 or g>30000:
-		print('需要在合理的大小范围内')
-	
-	return_bytes=b''
-	return_bytes+=pushint(i)
-	return_bytes+=b'\x11'
-	return_bytes+=g.to_bytes(2,'little')
-	return (return_bytes)
-
-
-#0x12，局部变量表调用
-def push_local_table(local_num,index_num):
-	try:
-		i=int(index_num)
-		l=int(local_num)
-	except Exception as e:
-		print('需要输入正整数')
-	if i<0 or l<0:
-		print('需要输入正整数')
-	if i>100 or l>100:
-		print('需要在合理的大小范围内')
-	
-	return_bytes=b''
-	return_bytes+=pushint(i)
-	return_bytes+=b'\x12'
-	return_bytes+=l.to_bytes()
-	return (return_bytes)
-
-#0x13栈顶复制
-def push_top():
-	return(b'\x13')
-#0x14，pushreturn
-def push_ret():
-	return(b'\x14')
-
-#0x15，写入全局变量
-def popglobal(n):
-	return_bytes=b''
-	try:
-		global_num=int(n)
-	except Exception as e:
-		raise(f'需要写入一个整数，当前写入内容为{n}')
-	return_bytes+=b'\x15'
-	return_bytes+=global_num.to_bytes(2,'little')
-	return(return_bytes)
-	
-#0x16写入栈
-def popstack(s):
-	global argnum
-	global localnum
-	return_bytes=b''
-	#s为'a1'或者'l0'
-	if s[0]=='a':
-		if int(s[1:])<=argnum:
-			n_input=254+int(s[1:])-argnum
-		else:
-			print('超出范围了')
-			n_input=254
-	elif s[0]=='l':
-		if int(s[1:])<localnum:
-			n_input=int(s[1:])
-		else:
-			print('超出范围了')
-			n_input=0
-	return_bytes+=b'\x16'
-	return_bytes+=n_input.to_bytes()
-	return return_bytes
-
-#0x17全局变量表写入
-#用法是pushint  pushvalue 0x17 global_table_num
-def pop_global_table(global_num):
-	return_bytes=b''
-	try:
-		global_num=int(global_num)
-	except Exception as e:
-		raise(f'需要写入一个整数，当前写入内容为{global_num}')
-	return_bytes+=b'\x17'
-	return_bytes+=global_num.to_bytes(2,'little')
-	return(return_bytes)
-
-#0x18局部变量表写入
-def pop_local_table(local_num):
-	return_bytes=b''
-	try:
-		local_num=int(local_num)
-	except Exception as e:
-		raise(f'需要写入一个整数，当前写入内容为{local_num}')
-	if local_num>100:
-		print('整数过大')
-	return_bytes+=b'\x18'
-	return_bytes+=local_num.to_bytes()
-	return(return_bytes)
-
-##
-#0x19取负
-def neg_vm():
-	return(b'\x19')
-#0x1A求和
-def add_vm():
-	return(b'\x1A')
-#0x1B求差
-def minus_vm():
-	return(b'\x1B')
-#0x1C乘积
-def times_vm():
-	return(b'\x1C')
-#0x1D求商
-def div_vm():
-	return(b'\x1D')
-#0x1E求模
-def mod_vm():
-	return(b'\x1E')
-#0x1Fbittest
-def bittest(n):
-	return_bytes=b''
-	try :
-		if 0<= int(n) <= 31:
-			return_bytes+=pushint(n)
-			return_bytes+=b'\x1F'
-		else:
-			print('请输入0-31之间的整数')
-	except Exception as e:
-		print('请输入0-31之间的整数')
-	return (return_bytes)
-#0x20与
-def and_vm():
-	return(b'\x20')
-#0x21或
-def or_vm():
-	return(b'\x21')
-#0x22是否相等
-def eq_vm():
-	return(b'\x22')
-#0x23是否不等
-def neq_vm():
-	return(b'\x23')
-#0x24是否大于
-def greater_vm():
-	return(b'\x24')
-#0x25是否大于等于
-def greater_eq_vm():
-	return(b'\x25')
-#0x26是否小于
-def lesser_vm():
-	return(b'\x26')
-#0x27是否小于等于
-def lesser_eq_vm():
-	return(b'\x27')
-
-#基本vm附带内容
-def global_set(global_num,n=0):
-	#写入全局变量
-	return_bytes=b''
-	if type(n) == int:
-		return_bytes+=pushint(n)
-	elif n =='nil' :
-		return_bytes+=pushnil()
-	elif n == 'true':
-		return_bytes+=pushtrue()
-	else:
-		return_bytes+=pushnil()
-	return_bytes+=popglobal(global_num)
-	return(return_bytes)
-
-def global_table_index_set(global_num,index_num,n=0):
-	return_bytes=b''
-	return_bytes+=pushint(index_num)
-	if type(n) == int:
-		return_bytes+=pushint(n)
-	elif n =='nil' :
-		return_bytes+=pushnil()
-	elif n == 'true':
-		return_bytes+=pushtrue()
-	else:
-		return_bytes+=pushnil()
+def global_table_set(global_num,index_num,n=0):
+	return_bytes=pushint(index_num)
+	return_bytes+=_global_value(n)
 	return_bytes+=pop_global_table(global_num)
-	return(return_bytes)
+	return return_bytes
 
-def local_table_index_set(local_num,index_num,n=0):
-	return_bytes=b''
-	return_bytes+=pushint(index_num)
-	if type(n) == int:
-		return_bytes+=pushint(n)
-	elif n =='nil' :
-		return_bytes+=pushnil()
-	elif n == 'true':
-		return_bytes+=pushtrue()
-	else:
-		return_bytes+=pushnil()
-	return_bytes+=pop_local_table(global_num)
-	return(return_bytes)
 
-basic_input={
-	'Nil':'pushnil()',
-	'True':'pushtrue()',
-	'int':'pushint()',
-	'str':'pushstr()'
-	}
+def _global_compare(comp_kind,n,jztarget):
+	# 左操作数已入栈；条件不成立时跳转。
+	compare={'eq':eq_vm,'neq':neq_vm,'larger':greater_vm,'lesser':lesser_vm}
+	if comp_kind not in compare:
+		raise ValueError(f'未知比较方式：{comp_kind}')
+	return_bytes=_global_value(n)
+	return_bytes+=compare[comp_kind]()
+	if jztarget is not None:
+		return_bytes+=jmpset(['jz',jztarget])
+	return return_bytes
+
+
+def global_comp(global_num,comp_kind,n=0,jztarget=None):
+	return_bytes=pushglobal(global_num)
+	return_bytes+=_global_compare(comp_kind,n,jztarget)
+	return return_bytes
+
+
+def global_table_comp(global_num,index_num,comp_kind,n=0,jztarget=None):
+	return_bytes=push_global_table(global_num,index_num)
+	return_bytes+=_global_compare(comp_kind,n,jztarget)
+	return return_bytes
+
+
 def global_eq(global_num,in_put,jztarget):
-	#全局变量比对指定量，并进行跳转
-	return_bytes=b''
-	if in_put == 'nil':
-		return_bytes+=pushnil()
-	else:
-		return_bytes+=pushint(int(in_put))
-	
-	return_bytes+=pushglobal(global_num)
-	return_bytes+=b'\x22'
-	return_bytes+=jmpset(['jz',jztarget])
-	return(return_bytes)
+	return global_comp(global_num,'eq',in_put,jztarget)
 
 
+def global_add(global_num,n=1):
+	return_bytes=pushglobal(global_num)
+	return_bytes+=pushint(n)+add_vm()
+	return_bytes+=popglobal(global_num)
+	return return_bytes
+
+
+def global_minus(global_num,n=1):
+	return_bytes=pushglobal(global_num)
+	return_bytes+=pushint(n)+minus_vm()
+	return_bytes+=popglobal(global_num)
+	return return_bytes
+
+
+def global_table_add(global_num,index_num,n=1):
+	# 读表会消耗下标，先给回写留一个下标。
+	return_bytes=pushint(index_num)
+	return_bytes+=push_global_table(global_num,index_num)
+	return_bytes+=pushint(n)+add_vm()
+	return_bytes+=pop_global_table(global_num)
+	return return_bytes
+
+
+def global_table_minus(global_num,index_num,n=1):
+	return_bytes=pushint(index_num)
+	return_bytes+=push_global_table(global_num,index_num)
+	return_bytes+=pushint(n)+minus_vm()
+	return_bytes+=pop_global_table(global_num)
+	return return_bytes
 
 fogged=0
 def fog():
@@ -629,7 +239,7 @@ def efset(inputlist):
 			if ef_num not in inputrange:
 				ef_num=0
 		except Exception as e:
-			ef08_num=0
+			ef_num=0
 		return_bytes+=pushint(ef_num)
 		return_bytes+=pushnil(2)
 	return_bytes+=call_function(function_offset)
@@ -849,22 +459,30 @@ def chaload(inputlist):
 		print(f'{inputname} is loaded.')
 	else:
 		#SPEAK的固定开头
-		return_bytes+=b'\x01\x03\x00'
+		return_bytes+=function_def(3,0)
 		return_bytes+=pushint(cha_count)
-		return_bytes+=b'\x15\xE3\x00\x0F\xE3\x00\x02\x6E\x18\x00\x00'
+		return_bytes+=popglobal(227)
+		return_bytes+=pushglobal(227)
+		return_bytes+=call_function(0x0000186E)
 		now_offset+=16
 		#接着是具体显示人名的块
 		for i in range(len(inputlist)+1):
 			tmp_bytes=b''
 			if i==0:
 				#第二入参是否为-1的判定
-				tmp_bytes+=b'\x10\xFD\x0C\x01\x19\x22'
+				tmp_bytes+=push_stack_offset(-3)
+				tmp_bytes+=pushint(-1)
+				tmp_bytes+=eq_vm()
 				#跳转到下一处判定
 				next_tar=f'speak_cha{cha_count}-{i+1}'
 				tmp_bytes+=jmpset(['jz',next_tar])
 				#设定显示为？？？
 				tmp_bytes+=pushstr('　 ？？？ 　')
-				tmp_bytes+=b'\x08\x02\x24\x81\x03\x00\x0F\xE3\x00\x09\x02\xAB\x21\x08\x00'
+				tmp_bytes+=pushnil()
+				tmp_bytes+=call_function(0x00038124)
+				tmp_bytes+=pushglobal(227)
+				tmp_bytes+=pushtrue()
+				tmp_bytes+=call_function(0x000821AB)
 				#跳转到末尾设定
 				tmp_bytes+=jmpset(['jump',f'::speak_end'])
 				now_offset+=len(tmp_bytes)
@@ -874,15 +492,19 @@ def chaload(inputlist):
 				now_tar=f'speak_cha{cha_count}-{i}'
 				label_load(now_tar,now_offset)
 				#第二入参判断
-				tmp_bytes+=b'\x10\xFD'
+				tmp_bytes+=push_stack_offset(-3)
 				tmp_bytes+=pushint(int(inputlist[i].split(':')[0]))
-				tmp_bytes+=b'\x22'
+				tmp_bytes+=eq_vm()
 				#若否，跳转下一处判定
 				next_tar=f'speak_cha{cha_count}-{i+1}'
 				tmp_bytes+=jmpset(['jz',next_tar])
 				#设定具体显示内容
 				tmp_bytes+=pushstr(str(inputlist[i].split(':')[-1]))
-				tmp_bytes+=b'\x08\x02\x24\x81\x03\x00\x0F\xE3\x00\x09\x02\xAB\x21\x08\x00'
+				tmp_bytes+=pushnil()
+				tmp_bytes+=call_function(0x00038124)
+				tmp_bytes+=pushglobal(227)
+				tmp_bytes+=pushtrue()
+				tmp_bytes+=call_function(0x000821AB)
 				#跳转到末尾设定
 				tmp_bytes+=jmpset(['jump',f'::speak_end'])
 				now_offset+=len(tmp_bytes)
@@ -894,16 +516,29 @@ def chaload(inputlist):
 				label_load(now_tar,now_offset)
 				#设定具体显示内容
 				tmp_bytes+=pushstr(str(inputlist[0]))
-				tmp_bytes+=b'\x08\x02\x24\x81\x03\x00\x0F\xE3\x00\x09\x02\xAB\x21\x08\x00'
+				tmp_bytes+=pushnil()
+				tmp_bytes+=call_function(0x00038124)
+				tmp_bytes+=pushglobal(227)
+				tmp_bytes+=pushtrue()
+				tmp_bytes+=call_function(0x000821AB)
 				now_offset+=len(tmp_bytes)
 				return_bytes+=tmp_bytes
 		#注册固定end部分偏移
 		end_tar='::speak_end'
 		label_load(end_tar,now_offset)
 		#末尾固定部分
-		return_bytes+=b'\x0C\x01\x15\x1D\x00\x10\xFC\x15\x25\x01\x10\xFE\x15\x26\x01'
+		return_bytes+=pushint(1)
+		return_bytes+=popglobal(29)
+		return_bytes+=push_stack_offset(-4)
+		return_bytes+=popglobal(293)
+		return_bytes+=push_stack_offset(-2)
+		return_bytes+=popglobal(294)
 		return_bytes+=pushint(51)
-		return_bytes+=b'\x02\x7B\x83\x07\x00\x14\x15\x27\x01\x04\x04'
+		return_bytes+=call_function(0x0007837B)
+		return_bytes+=push_ret()
+		return_bytes+=popglobal(295)
+		return_bytes+=ret()
+		return_bytes+=ret()
 			
 		cha_count+=1
 		
@@ -962,9 +597,9 @@ def selset(inputlist):
 			now_tar=f'::select{str(select_num)}-{str(i)}'
 			label_load(now_tar,now_offset)
 			#判断G[103]
-			return_bytes+=b'\x0f\x67\x00\x0c'
-			return_bytes+=i.to_bytes()
-			return_bytes+=b'\x22'
+			return_bytes+=pushglobal(103)
+			return_bytes+=pushint(i)
+			return_bytes+=eq_vm()
 			next_tar=f'::select{str(select_num)}-{str(i+1)}' if i<op_num else f'::select{str(select_num)}'
 			return_bytes+=jmpset(['jz',next_tar])
 			now_offset+=11
@@ -978,7 +613,52 @@ def selset(inputlist):
 	return (return_bytes)
 
 
+jmp_tem={}
+jmp_real={}
+tem_label=int(0xffffffff)
 
+def jmpset(inputlist):
+	global jmp_tem
+	global tem_label
+	return_bytes=b''
+	#预期输入：跳转方式，跳转目标如[jump,::label1]
+	#选项内用[jz,::sel_targetn]之类的方式
+	if inputlist[0]=='jump':
+		return_bytes+=b'\x06'
+	else:
+		return_bytes+=b'\x07'
+	if inputlist[-1] in jmp_tem:
+		#使用已有占位字节
+		return_bytes+=jmp_tem[inputlist[-1]]
+	else:
+		#注册临时占位字节
+		tmp_off=tem_label.to_bytes(4,'little')
+		return_bytes+=tmp_off
+		jmp_tem[inputlist[-1]]=tmp_off
+		tem_label-=1
+	print(return_bytes)
+	return (return_bytes)
+
+def label_load(inputlabel,n):
+	#预期输入：目标标签如::label1。
+	#手动输入标签坐标，一般情况下有预设记录
+	global jmp_real
+	if inputlabel not in jmp_real:
+		jmp_real[inputlabel]=n.to_bytes(4,'little') 
+	
+	return None
+
+def jmpreplace(inputbytes):
+	global return_bytes
+	for i in jmp_tem:
+		if i not in jmp_real:
+			print(f'有未定义的jump目标：{i}')
+			break
+		else:
+			print(jmp_real[i])
+			inputbytes=inputbytes.replace(jmp_tem[i],jmp_real[i])
+	
+	return (inputbytes)
 #手动注册CG列表
 try:
 	with open('base/cg_loaded.txt') as f:
@@ -1000,8 +680,8 @@ def bsfade():
 	if inputlist!=[]:
 		print(inputlist)
 		
-		#return_bytes+=b'\x0c\x00\x0c\x00\x0b\x5e\x01\x0b\x26\x02\x08\x08\x08\x08\x08\x08\x08\x08\x02\xa3\x26\x05\x00'
-		return_bytes+=b'\x08\x08\x02\xa9\xba\x00\x00'
+		return_bytes+=pushnil(2)
+		return_bytes+=call_function(0x0000BAA9)
 
 		bs_current=[]
 		print(bs_current)
@@ -1066,10 +746,9 @@ def chaset(inputlist):
 	#预期输入格式['角色名/实际用名','语音编号']
 	#首先第一入参设置语音调用
 	if len(inputlist)==2:
-		return_bytes+=b'\x0a'
-		return_bytes+=int(inputlist[1]).to_bytes(4,'little')
+		return_bytes+=pushint(int(inputlist[1]))
 	else:
-		return_bytes+=b'\x08'
+		return_bytes+=pushnil()
 	#然后是第二入参，使用名义判断
 	cha_realname=inputlist[0].split('/')[0]
 	if cha_realname in cha_list:
@@ -1080,28 +759,26 @@ def chaset(inputlist):
 			cha_showname=inputlist[0].split('/')[-1].strip()
 			if cha_showname in cha_list[cha_realname][-1]:
 				nameshowint=cha_list[cha_realname][-1][cha_showname]
-				return_bytes+=b'\x0c'
-				return_bytes+=nameshowint.to_bytes()
+				return_bytes+=pushint(nameshowint)
 			
 			elif cha_showname == '？？？':
-				return_bytes+=b'\x0c\x01\x19'
+				return_bytes+=pushint(-1)
 			#使用了未预设名义，当作使用本名处理
 			else:
-				return_bytes+=b'\x08'
+				return_bytes+=pushnil()
 		#本名，第二入参为nil
 		else :
-			return_bytes+=b'\x08'
+			return_bytes+=pushnil()
 	else:
 		print('无预设人名，请手修hcb')
 		return(b'')
 	#后续入参，大雅3个，普通角色1个。
 	if cha_realname=='大雅':
-		return_bytes+=b'\x08\x08\x08'
+		return_bytes+=pushnil(3)
 	else:
-		return_bytes+=b'\x08'
+		return_bytes+=pushnil()
 	#调用最终function
-	return_bytes+=b'\x02'
-	return_bytes+=function_offset.to_bytes(4,'little')
+	return_bytes+=call_function(function_offset)
 	return (return_bytes)
 
 def bgload(inputlist):
@@ -1123,7 +800,7 @@ def bgload(inputlist):
 		bg_list[bg_num]=inputlist
 	#函数初始化并为第四入参设定部分做准备
 	tar_off=function_hex
-	return_bytes+=b'\x01\x0A\x00'
+	return_bytes+=function_def(10,0)
 	tar_off+=3
 	#初始化之后，首先设置全局变量1255为0，pushnil2的情况下callfunction一次
 	return_bytes+=pushint(0)
@@ -1132,13 +809,13 @@ def bgload(inputlist):
 	return_bytes+=call_function(0x0000BAA9)
 	tar_off+=12
 	#第四入参，为空预设为800
-	return_bytes+=b'\x10\xF8'
+	return_bytes+=push_stack_offset(-8)
 	return_bytes+=pushnil()
-	return_bytes+=b'\x22'
+	return_bytes+=eq_vm()
 	tem_tar=f'::bg{bg_num}_loading'
 	return_bytes+=jmpset(['jz',tem_tar])
 	return_bytes+=pushint(800)
-	return_bytes+=b'\x16\xF8'
+	return_bytes+=pop_stack_offset(-8)
 	tar_off+=14
 	label_load(tem_tar,tar_off)
 	#之后是第六第九入参等的判断，后续不需要所以我们跳过
@@ -1147,12 +824,25 @@ def bgload(inputlist):
 	return_bytes+=pushstr(filename)
 	return_bytes+=popglobal(63)
 	#背景图及模糊版本的写入
-	return_bytes+=b'\x0F\x3F\x00\x08\x0C\x32\x10\xF5\x10\xF6\x10\xF7\x10\xF8\x10\xF9'
+	return_bytes+=pushglobal(63)
+	return_bytes+=pushnil()
+	return_bytes+=pushint(50)
+	for stack_offset in (-11,-10,-9,-8,-7):
+		return_bytes+=push_stack_offset(stack_offset)
 	return_bytes+=call_function(0x0003BB96)
 	
-	return_bytes+=b'\x0F\x3F\x00\x0E\x02\x62\x00\x1A\x15\x3F\x00\x0F\x3F\x00\x08\x0C\x32\x10\xF5\x10\xF6\x10\xF7\x10\xF8\x10\xF9'
+	return_bytes+=pushglobal(63)
+	return_bytes+=pushstr('b/')
+	return_bytes+=add_vm()
+	return_bytes+=popglobal(63)
+	return_bytes+=pushglobal(63)
+	return_bytes+=pushnil()
+	return_bytes+=pushint(50)
+	for stack_offset in (-11,-10,-9,-8,-7):
+		return_bytes+=push_stack_offset(stack_offset)
 	return_bytes+=call_function(0x0003BCA3)
-	return_bytes+=b'\x04\x04'
+	return_bytes+=ret()
+	return_bytes+=ret()
 	#print(bg_list)
 	return(return_bytes)
 	
@@ -1187,9 +877,20 @@ def cgload(cgname):
 		print(f'{cgname} is loaded.')
 	else:
 		#函数初始化
-		return_bytes+=b'\x01\x06\x00\x02\xAC\x51\x00\x00'
+		return_bytes+=function_def(6,0)
+		return_bytes+=call_function(0x000051AC)
 		return_bytes+=pushstr(realcgname)
-		return_bytes+=b'\x10\xF9\x0C\x01\x08\x10\xFA\x10\xFB\x10\xFC\x10\xFD\x08\x08\x02\x6A\xC8\x03\x00\x08\x08\x10\xFE\x02\xD3\x51\x00\x00\x04'
+		return_bytes+=push_stack_offset(-7)
+		return_bytes+=pushint(1)
+		return_bytes+=pushnil()
+		for stack_offset in (-6,-5,-4,-3):
+			return_bytes+=push_stack_offset(stack_offset)
+		return_bytes+=pushnil(2)
+		return_bytes+=call_function(0x0003C86A)
+		return_bytes+=pushnil(2)
+		return_bytes+=push_stack_offset(-2)
+		return_bytes+=call_function(0x000051D3)
+		return_bytes+=ret()
 		
 	return (return_bytes)
 
@@ -1206,7 +907,7 @@ def cgset(inputlist):
 		function_offset=int(cg_loaded[cgname])
 	if len(inputlist)==5:
 		#不使用现有设定
-		return_bytes+=b'\x0c\x00'
+		return_bytes+=pushint(0)
 		#入参x
 		xpos=int(inputlist[1])
 		return_bytes+=pushint(xpos)
@@ -1218,7 +919,7 @@ def cgset(inputlist):
 		#入参z，还是不当缩放处理好。默认的是2000为1倍
 		return_bytes+=pushint(zoom)
 		#入参rotate，我们不设置这一项
-		return_bytes+=b'\x08'
+		return_bytes+=pushnil()
 	else:
 		#使用现有设定，于是xyz和rotate都raise nil
 		return_bytes+=pushnil(5)
@@ -1243,10 +944,10 @@ def diaset(inputlist):
 	return_bytes+=input_3
 	#第四入参，为1时不加括号
 	
-	input_4=pushint(1) if len(inputlist)>2 else b'\x08'
+	input_4=pushint(1) if len(inputlist)>2 else pushnil()
 	return_bytes+=input_4
 	#第五入参，疑似记录undo进度？这里不管
-	return_bytes+=b'\x08'
+	return_bytes+=pushnil()
 	return_bytes+=call_function(function_offset)
 	return (return_bytes)
 
@@ -1317,6 +1018,33 @@ def bgmstop(inputint):
 	return_bytes+=call_function(function_offset)
 	return (return_bytes)
 
+
+def build_ender_bytes():
+	"""生成剧本 end 命令的统一收尾流程。"""
+	return_bytes=b''
+
+	# 恢复普通对话框状态，然后在 1000ms 内停止 BGM。
+	return_bytes+=msgset('normal')
+	return_bytes+=bgmstop(1000)
+
+	# 黑场并执行 0 号、1000ms 转场。
+	return_bytes+=call_function(0x00005423)
+	return_bytes+=effectset([0,1000])
+
+	# 以下三个原作函数的具体语义尚未命名，暂时保留底层调用。
+	return_bytes+=pushint(1500)
+	return_bytes+=pushnil(6)
+	return_bytes+=call_function(0x00040E74)
+	return_bytes+=call_function(0x00040549)
+	return_bytes+=call_function(0x00005423)
+	return_bytes+=pushint(1)
+	return_bytes+=pushnil(2)
+	return_bytes+=call_function(0x00040D63)
+
+	return_bytes+=ret()
+	return return_bytes
+
+
 def seset(inputlist):
 	#预期输入[音效编号,(loop/end)或空,time]
 	return_bytes=b''
@@ -1355,7 +1083,7 @@ def ssel():
 	#章节选择
 	return_bytes=b''
 	#函数初始化
-	return_bytes+=b'\x01\x00\x00'
+	return_bytes+=function_def(0,0)
 	#graphload图片载入
 	return_bytes+=pushint(2500)
 	return_bytes+=pushstr('graph/ssel_bg')
@@ -1499,7 +1227,9 @@ def ssel():
 	return_bytes+=pushint(2514)
 	return_bytes+=pushtrue()
 	return_bytes+=syscall('PrimHit')
-	return_bytes+=b'\x14\x09\x22'
+	return_bytes+=push_ret()
+	return_bytes+=pushtrue()
+	return_bytes+=eq_vm()
 	return_bytes+=jmpset(['jz','%ssel_CHECK_R1'])
 	return_bytes+=global_set(3000,0)
 	return_bytes+=jmpset(['jump','%ssel_REFRESH'])
@@ -1509,7 +1239,9 @@ def ssel():
 	return_bytes+=pushint(2508)
 	return_bytes+=pushtrue()
 	return_bytes+=syscall('PrimHit')
-	return_bytes+=b'\x14\x09\x22'
+	return_bytes+=push_ret()
+	return_bytes+=pushtrue()
+	return_bytes+=eq_vm()
 	return_bytes+=jmpset(['jz','%ssel_CHECK_R2'])
 	return_bytes+=global_set(3000,1)
 	return_bytes+=jmpset(['jump','%ssel_REFRESH'])
@@ -1520,7 +1252,9 @@ def ssel():
 	return_bytes+=pushint(2510)
 	return_bytes+=pushtrue()
 	return_bytes+=syscall('PrimHit')
-	return_bytes+=b'\x14\x09\x22'
+	return_bytes+=push_ret()
+	return_bytes+=pushtrue()
+	return_bytes+=eq_vm()
 	return_bytes+=jmpset(['jz','%ssel_CHECK_R3'])
 	return_bytes+=global_set(3000,2)
 	return_bytes+=jmpset(['jump','%ssel_REFRESH'])
@@ -1531,7 +1265,9 @@ def ssel():
 	return_bytes+=pushint(2512)
 	return_bytes+=pushtrue()
 	return_bytes+=syscall('PrimHit')
-	return_bytes+=b'\x14\x09\x22'
+	return_bytes+=push_ret()
+	return_bytes+=pushtrue()
+	return_bytes+=eq_vm()
 	return_bytes+=jmpset(['jz','%ssel_REFRESH'])
 	return_bytes+=global_set(3000,3)
 	return_bytes+=jmpset(['jump','%ssel_REFRESH'])
@@ -1607,19 +1343,17 @@ def ssel():
 	tar_num=off_num+len(return_bytes)
 	label_load('%ssel_READ_INPUT',tar_num)
 	return_bytes+=syscall('InputGetDown')
-	return_bytes+=b'\x14'
+	return_bytes+=push_ret()
 	return_bytes+=popglobal(3001)
 	return_bytes+=pushglobal(3001)
-	return_bytes+=pushint(3)
-	return_bytes+=b'\x1F'
+	return_bytes+=bittest(3)
 	return_bytes+=jmpset(['jz','%ssel_CHECK_CONFIRM'])
 	return_bytes+=jmpset(['jump','%ssel_CANCEL'])
 	#输入检定
 	tar_num=off_num+len(return_bytes)
 	label_load('%ssel_CHECK_CONFIRM',tar_num)
 	return_bytes+=pushglobal(3001)
-	return_bytes+=pushint(4)
-	return_bytes+=b'\x1F'
+	return_bytes+=bittest(4)
 	return_bytes+=jmpset(['jz','%ssel_WAIT_NEXT'])
 	#检查0
 	return_bytes+=global_eq(3000,0,'%ssel_CHECK_CONFIRM_1')
@@ -1738,7 +1472,7 @@ def ssel():
 	return_bytes+=pushnil()
 	return_bytes+=syscall('GraphLoad')
 	return_bytes+=pushglobal(1808)
-	return_bytes+=b'\x05'
+	return_bytes+=ret_v()
 	return (return_bytes)
 
 #成就系统主函数
@@ -1749,12 +1483,12 @@ def achieve_main():
 	achieve_main_offset+=off_num
 	return_bytes=b''
 	#初始化与清空原槽位
-	return_bytes+=b'\x01\x01\x00'
+	return_bytes+=function_def(1,0)
 	return_bytes+=pushint(480)
 	return_bytes+=syscall('PrimSetNull')
 	#图片加载
 	return_bytes+=pushint(480)
-	return_bytes+=b'\x10\xFE'
+	return_bytes+=push_stack_offset(-2)
 	#return_bytes+=pushstr('graph/ssel_bg')
 	return_bytes+=syscall('GraphLoad')
 	#primset
@@ -1783,8 +1517,9 @@ def achieve_main():
 	return_bytes+=pushint(480)
 	return_bytes+=pushint(640)
 	return_bytes+=pushint(400)
-	return_bytes+=pushint(640)
-	return_bytes+=pushint(320)
+	# 保持原 i16 指令宽度不变；最终方位由 HZC 文件头偏移提供。
+	return_bytes+=push_i16(0)
+	return_bytes+=push_i16(0)
 	return_bytes+=pushint(450)
 	return_bytes+=pushint(3)
 	return_bytes+=pushnil()
@@ -1800,7 +1535,9 @@ def achieve_main():
 	label_load('%achieve_WAIT_IN',tar_num)
 	return_bytes+=pushint(480)
 	return_bytes+=syscall('MotionAlphaTest')
-	return_bytes+=b'\x14\x09\x22'
+	return_bytes+=push_ret()
+	return_bytes+=pushtrue()
+	return_bytes+=eq_vm()
 	return_bytes+=jmpset(['jz','%achieve_CHECK_MOVE'])
 	return_bytes+=syscall('ThreadNext')
 	return_bytes+=jmpset(['jump','%achieve_WAIT_IN'])
@@ -1808,7 +1545,9 @@ def achieve_main():
 	label_load('%achieve_CHECK_MOVE',tar_num)
 	return_bytes+=pushint(480)
 	return_bytes+=syscall('MotionMoveTest')
-	return_bytes+=b'\x14\x09\x22'
+	return_bytes+=push_ret()
+	return_bytes+=pushtrue()
+	return_bytes+=eq_vm()
 	return_bytes+=jmpset(['jz','%achieve_STAY'])
 	return_bytes+=syscall('ThreadNext')
 	return_bytes+=jmpset(['jump','%achieve_WAIT_IN'])
@@ -1816,7 +1555,8 @@ def achieve_main():
 	tar_num=off_num+len(return_bytes)
 	label_load('%achieve_STAY',tar_num)
 	return_bytes+=syscall('InputGetState')
-	return_bytes+=b'\x14\x0c\x01\x1F'
+	return_bytes+=push_ret()
+	return_bytes+=bittest(1)
 	return_bytes+=jmpset(['jz','%achieve_Ctrltest'])
 	return_bytes+=pushint(1500)
 	tar_num=off_num+len(return_bytes)
@@ -1831,7 +1571,9 @@ def achieve_main():
 	label_load('%achieve_WAIT_OUT',tar_num)
 	return_bytes+=pushint(480)
 	return_bytes+=syscall('MotionAlphaTest')
-	return_bytes+=b'\x14\x09\x22'
+	return_bytes+=push_ret()
+	return_bytes+=pushtrue()
+	return_bytes+=eq_vm()
 	return_bytes+=jmpset(['jz','%achieve_CLEANUP'])
 	return_bytes+=syscall('ThreadNext')
 	return_bytes+=jmpset(['jump','%achieve_WAIT_OUT'])
@@ -1847,7 +1589,7 @@ def achieve_main():
 	return_bytes+=pushint(480)
 	return_bytes+=pushnil()
 	return_bytes+=syscall('GraphLoad')
-	return_bytes+=b'\x04'
+	return_bytes+=ret()
 	return (return_bytes)
 
 achieve_num=1
@@ -1856,17 +1598,18 @@ def achieve_load(graphname):
 	global achieve_num
 	off_num=int(base_off)+length_now
 	achieve_list[achieve_num]=off_num
-	return_bytes=b'\x01\x00\x00'
+	return_bytes=function_def(0,0)
 	achieve_global=2027+achieve_num
 	return_bytes+=global_eq(achieve_global,0,f'%achieve_{achieve_num}_end')
 	return_bytes+=pushstr('graph/')
 	return_bytes+=pushstr(graphname)
-	return_bytes+=b'\x1A'
+	return_bytes+=add_vm()
 	return_bytes+=call_function(achieve_main_offset)
 	return_bytes+=global_set(achieve_global,1)
 	tar_num=off_num+len(return_bytes)
 	label_load(f'%achieve_{achieve_num}_end',tar_num)
-	return_bytes+=b'\x04\x04'
+	return_bytes+=ret()
+	return_bytes+=ret()
 	achieve_num+=1
 	return (return_bytes)
 
@@ -1884,13 +1627,22 @@ def line_to_hcb(script):
 	global length_now
 	global isend
 	global new_off
-	with open(script,'r',encoding='gbk') as f:
-		lst=f.readlines()
-		#return_bytes+=header_bytes
+	# 与分章版一致：剧本源文件可用 UTF-8 或 GBK，HCB 字符串仍由 pushstr 编码。
+	with open(script,'rb') as f:
+		raw=f.read()
+	for encoding in ('utf-8-sig','gbk','gb18030'):
+		try:
+			lst=raw.decode(encoding).splitlines()
+			break
+		except UnicodeDecodeError:
+			continue
+	else:
+		raise ValueError('无法识别剧本编码')
 	for i,line in enumerate(lst):
-		print(i)
-		if line.startswith('[') and line[0]!='#':
-			inputlist=line[1:len(line)-2].split(',')
+		line=line.strip()
+		if line.startswith('[') and line.endswith(']'):
+			inputlist=line[1:-1].split(',')
+			inputlist[0]=inputlist[0].strip().lower()
 			if inputlist[0]=='cg':
 				return_bytes+=cgset(inputlist[1:])
 				length_now+=len(cgset(inputlist[1:]))
@@ -2008,24 +1760,33 @@ def line_to_hcb(script):
 				result=fog()
 				return_bytes+=result
 				length_now+=len(result)
-			elif inputlist[0]=='global_set':
-				global_num=inputlist[1]
-				try:
-					setted=int(inputlist[2])
-				except Exception as e:
-					setted=inputlist[2]
-				result=global_set(global_num,setted)
+			elif inputlist[0] in ('global_set','global_table_set','global_add','global_minus','global_table_add','global_table_minus'):
+				args=[x.strip() for x in inputlist[1:]]
+				if inputlist[0]=='global_set':
+					if len(args)==2 and args[1] not in ('nil','true'):
+						args[1]=int(args[1])
+					result=global_set(*args)
+				else:
+					handlers={'global_table_set':global_table_set,'global_add':global_add,
+						'global_minus':global_minus,'global_table_add':global_table_add,
+						'global_table_minus':global_table_minus}
+					result=handlers[inputlist[0]](*args)
 				return_bytes+=result
 				length_now+=len(result)
-			elif inputlist[0]=='global_eq':
-				global_num=inputlist[1]
-				setted=inputlist[2]
-				target_label=inputlist[3]
-				result=global_eq(global_num,setted,target_label)
+			elif inputlist[0] in ('global_eq','global_comp','global_table_comp'):
+				# [global_comp,槽号,比较方式,可选值,::标签]；表版在槽号后增加下标。
+				args=[x.strip() for x in inputlist[1:]]
+				target=args.pop()
+				if not target.startswith('::') or len(target)==2:
+					raise ValueError(f'第{i+1}行缺少跳转标签')
+				if inputlist[0]=='global_eq':
+					args.insert(1,'eq')
+				compare=global_table_comp if inputlist[0]=='global_table_comp' else global_comp
+				result=compare(*args,jztarget=target)
 				return_bytes+=result
 				length_now+=len(result)
 			elif inputlist[0]=='test':
-				testing_input=line[1:len(line)-2].split(',',1)
+				testing_input=line[1:-1].split(',',1)
 				result=eval(testing_input[-1])
 				print(f'testing result={result}')
 				return_bytes+=result
@@ -2078,15 +1839,16 @@ def line_to_hcb(script):
 			elif inputlist[0]=='start':
 				isstart+=1
 				new_off+=length_now
-				return_bytes+=b'\x01\x00\x00'
+				return_bytes+=function_def(0,0)
 				length_now+=3
-				return_bytes+=effectset([0,1000])
-				length_now+=len(effectset([0,1000]))
+				#return_bytes+=effectset([0,1000])
+				#length_now+=len(effectset([0,1000]))
 				
 			elif inputlist[0]=='end':
 				isend+=1
-				return_bytes+=ender_bytes
-				length_now+=len(ender_bytes)
+				end_bytes=build_ender_bytes()
+				return_bytes+=end_bytes
+				length_now+=len(end_bytes)
 			else:
 				continue
 		elif line.startswith('::') and line[0]!='#':
@@ -2095,7 +1857,6 @@ def line_to_hcb(script):
 			label_load(inputlabel,label_offset_num)
 		else:
 			continue
-	#return_bytes+=ender_bytes
 
 #length_now=0
 if __name__ == '__main__':

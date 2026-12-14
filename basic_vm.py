@@ -1,4 +1,6 @@
 import struct
+from pathlib import Path
+
 str_code='gbk'
 #0x01函数初始化
 argnum=0
@@ -28,7 +30,11 @@ def call_function(input_function_off):
 	return_bytes=b''
 	
 	try:
-		func_off=int(input_function_off)
+		if isinstance(input_function_off, str):
+			# 保持 hcb_build.py 旧接口：字符串地址按十六进制解释。
+			func_off=int(input_function_off, 16)
+		else:
+			func_off=int(input_function_off)
 		return_bytes+=b'\x02'
 		return_bytes+=func_off.to_bytes(4,'little')
 	except Exception as e:
@@ -37,7 +43,7 @@ def call_function(input_function_off):
 
 
 #0x03syscall调用
-base_hcb='base/base.chb'
+base_hcb=Path(__file__).resolve().parent / 'base' / 'base.chb'
 #写入syscall表
 with open(base_hcb,'rb') as basehcb:
 	data=basehcb.read()
@@ -84,53 +90,21 @@ def ret_v():
 	return_bytes=b'\x05'
 	return(return_bytes)
 
-#0x06与0x07，跳转设置
-jmp_tem={}
-jmp_real={}
-tem_label=int(0xffffffff)
-
-def jmpset(inputlist):
-	global jmp_tem
-	global tem_label
-	return_bytes=b''
-	#预期输入：跳转方式，跳转目标如[jump,::label1]
-	#选项内用[jz,::sel_targetn]之类的方式
-	if inputlist[0]=='jump':
-		return_bytes+=b'\x06'
-	else:
-		return_bytes+=b'\x07'
-	if inputlist[-1] in jmp_tem:
-		#使用已有占位字节
-		return_bytes+=jmp_tem[inputlist[-1]]
-	else:
-		#注册临时占位字节
-		tmp_off=tem_label.to_bytes(4,'little')
-		return_bytes+=tmp_off
-		jmp_tem[inputlist[-1]]=tmp_off
-		tem_label-=1
-	print(return_bytes)
-	return (return_bytes)
-
-def label_load(inputlabel,n):
-	#预期输入：目标标签如::label1。
-	#手动输入标签坐标，一般情况下有预设记录
-	global jmp_real
-	if inputlabel not in jmp_real:
-		jmp_real[inputlabel]=n.to_bytes(4,'little') 
-	
-	return None
-
-def jmpreplace(inputbytes):
-	global return_bytes
-	for i in jmp_tem:
-		if i not in jmp_real:
-			print(f'有未定义的jump目标：{i}')
-			break
-		else:
-			print(jmp_real[i])
-			inputbytes=inputbytes.replace(jmp_tem[i],jmp_real[i])
-	
-	return (inputbytes)
+# 0x06 / 0x07 跳转功能暂不由 basic_vm.py 提供。
+# 原实现整体保留为注释，避免与 hcb_build.py 的标签状态重复。
+#
+# jmp_tem={}
+# jmp_real={}
+# tem_label=int(0xffffffff)
+#
+# def jmpset(inputlist):
+# 	...
+#
+# def label_load(inputlabel,n):
+# 	...
+#
+# def jmpreplace(inputbytes):
+# 	...
 
 #连续写入0x08
 def pushnil(n=1):
@@ -149,6 +123,11 @@ def pushtrue():
 	return(b'\x09')
 
 #0x0A,0x0B,0x0C，带符号整数写入
+def push_i16(inputint):
+	"""强制使用 0x0B + signed i16，适用于等长补丁。"""
+	return b'\x0B' + int(inputint).to_bytes(2,'little',signed=True)
+
+
 def pushint(inputint):
 	return_bytes=b''
 	iint=int(inputint)
@@ -208,62 +187,40 @@ def pushglobal(n):
 	return (return_bytes)
 
 #0x10调用栈上内容
+def push_stack_offset(offset):
+	return b'\x10' + int(offset).to_bytes(1,'little',signed=True)
+
 def push_stack(s):
 	global argnum
 	global localnum
-	return_bytes=b''
 	#s为'a1'或者'l0'
 	if s[0]=='a':
-		if int(s[1:])<=argnum:
-			n_input=254+int(s[1:])-argnum
-		else:
-			print('超出范围了')
-			n_input=254
+		n_input=254+int(s[1:])-argnum
 	elif s[0]=='l':
-		if int(s[1:])<localnum:
-			n_input=int(s[1:])
-		else:
-			print('超出范围了')
-			n_input=0
-	return_bytes+=b'\x10'
-	return_bytes+=n_input.to_bytes()
-	return return_bytes
+		n_input=int(s[1:])
+	return b'\x10' + n_input.to_bytes()
 
 #0x11，全局变量表调用
-def push_global_table(global_num,index_num):
-	try:
-		i=int(index_num)
-		g=int(global_num)
-	except Exception as e:
-		print('需要输入正整数')
-	if i<0 or g<0:
-		print('需要输入正整数')
-	if i>500 or g>30000:
-		print('需要在合理的大小范围内')
-	
+def push_global_table(global_num,index_num=None):
+	"""读取全局表；index_num=None 时索引应已位于 VM 栈顶。"""
+	g=int(global_num)
 	return_bytes=b''
-	return_bytes+=pushint(i)
+	if index_num is not None:
+		return_bytes+=pushint(int(index_num))
 	return_bytes+=b'\x11'
 	return_bytes+=g.to_bytes(2,'little')
 	return (return_bytes)
 
 
 #0x12，局部变量表调用
-def push_local_table(local_num,index_num):
-	try:
-		i=int(index_num)
-		l=int(local_num)
-	except Exception as e:
-		print('需要输入正整数')
-	if i<0 or l<0:
-		print('需要输入正整数')
-	if i>100 or l>100:
-		print('需要在合理的大小范围内')
-	
+def push_local_table(local_num,index_num=None):
+	"""读取局部表；index_num=None 时索引应已位于 VM 栈顶。"""
+	l=int(local_num)
 	return_bytes=b''
-	return_bytes+=pushint(i)
+	if index_num is not None:
+		return_bytes+=pushint(int(index_num))
 	return_bytes+=b'\x12'
-	return_bytes+=l.to_bytes()
+	return_bytes+=l.to_bytes(1,'little',signed=True)
 	return (return_bytes)
 
 #0x13栈顶复制
@@ -285,26 +242,18 @@ def popglobal(n):
 	return(return_bytes)
 	
 #0x16写入栈
+def pop_stack_offset(offset):
+	return b'\x16' + int(offset).to_bytes(1,'little',signed=True)
+
 def popstack(s):
 	global argnum
 	global localnum
-	return_bytes=b''
 	#s为'a1'或者'l0'
 	if s[0]=='a':
-		if int(s[1:])<=argnum:
-			n_input=254+int(s[1:])-argnum
-		else:
-			print('超出范围了')
-			n_input=254
+		n_input=254+int(s[1:])-argnum
 	elif s[0]=='l':
-		if int(s[1:])<localnum:
-			n_input=int(s[1:])
-		else:
-			print('超出范围了')
-			n_input=0
-	return_bytes+=b'\x16'
-	return_bytes+=n_input.to_bytes()
-	return return_bytes
+		n_input=int(s[1:])
+	return b'\x16' + n_input.to_bytes()
 
 #0x17全局变量表写入
 #用法是pushint  pushvalue 0x17 global_table_num
@@ -427,7 +376,7 @@ def local_table_index_set(local_num,index_num,n=0):
 		return_bytes+=pushtrue()
 	else:
 		return_bytes+=pushnil()
-	return_bytes+=pop_local_table(global_num)
+	return_bytes+=pop_local_table(local_num)
 	return(return_bytes)
 
 basic_input={

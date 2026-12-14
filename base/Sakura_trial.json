@@ -1,0 +1,470 @@
+{
+  "version": "Sakura_trial",
+  "base": "new_base.chb",
+  "encoding": "gbk",
+  "reference_only": false,
+  "base_off": "0x0008AEC7",
+  "functions": {
+    "fog": "0x00086604",
+    "endback": "0x000821BE",
+    "snow": "0x00057470",
+    "snow_stop": "0x000574A1",
+    "bs_move": "0x00053FAA",
+    "bs_fade": "0x0004B758",
+    "bs_color": "0x00055296",
+    "bs_ani": "0x0006D065",
+    "eyecatch": "0x00036E7B",
+    "shake": "0x0003DF65",
+    "v3d": "0x0003DAD9",
+    "v3d_fast": "0x0003DA51",
+    "motion": "0x0003D4B4",
+    "wait": "0x0002A766",
+    "effect": "0x0004115A",
+    "speaker_init": "0x0000186E",
+    "speaker_name": "0x00038124",
+    "speaker_apply": "0x000821AB",
+    "speaker_volume": "0x0007837B",
+    "sel_start": "0x0003836D",
+    "sel_option": "0x00057F0D",
+    "sel_end": "0x0005800B",
+    "bs_clear": "0x0000BAA9",
+    "bs": "0x00043F97",
+    "bg_load": "0x0003BB96",
+    "bg_blur": "0x0003BCA3",
+    "cg_init": "0x000051AC",
+    "cg_load": "0x0003C86A",
+    "cg_finish": "0x000051D3",
+    "dia": "0x00038347",
+    "msg": "0x000349F1",
+    "msg_box": "0x000864F4",
+    "bgm": "0x00040552",
+    "bgmstop": "0x00040695",
+    "black": "0x00005423",
+    "fade_out": "0x00040E74",
+    "ambient_reset": "0x00040549",
+    "fade_in": "0x00040D63",
+    "se": "0x0003FC08",
+    "white": "0x00005467",
+    "movie": "0x0008ABDA"
+  },
+  "effects": {
+    "yoru": "0x0000B54E",
+    "01": "0x00085C5A",
+    "05": "0x00085CBE",
+    "06": "0x00085D22",
+    "08": "0x00085D87",
+    "09": "0x000861CA",
+    "09b": "0x000862B9",
+    "10": "0x00086329",
+    "12": "0x00086463",
+    "17": "0x000864F4",
+    "18": "0x00086573",
+    "19": "0x000865AE",
+    "02": "0x000867A8"
+  },
+  "backgrounds": {
+    "1": {
+      "name": "ゆめのねどこ·奥座敷",
+      "address": "0x00005579",
+      "args": 10
+    },
+    "2": {
+      "name": "ゆめのねどこ·店先",
+      "address": "0x00005727",
+      "args": 10
+    },
+    "3": {
+      "name": "ゆめのねどこ·店内",
+      "address": "0x000059E2",
+      "args": 10
+    },
+    "4": {
+      "name": "ゆめのねどこ·大雅の部屋",
+      "address": "0x00005BA6",
+      "args": 11
+    },
+    "5": {
+      "name": "ゆめのねどこ·魔法使いの工房",
+      "address": "0x00005EC6",
+      "args": 10
+    },
+    "6": {
+      "name": "ゆめのねどこ·店先·夜の国",
+      "address": "0x000058F7",
+      "args": 10
+    },
+    "11": {
+      "name": "桜ヶ丘学園·校門前",
+      "address": "0x0000607C",
+      "args": 10
+    },
+    "12": {
+      "name": "桜ヶ丘学園·大雅の教室",
+      "address": "0x000063BB",
+      "args": 10
+    },
+    "13": {
+      "name": "桜ヶ丘学園·時計塔の管理室",
+      "address": "0x000066A3",
+      "args": 10
+    },
+    "14": {
+      "name": "桜ヶ丘学園·一階廊下",
+      "address": "0x00006A24",
+      "args": 10
+    },
+    "15": {
+      "name": "桜ヶ丘学園·二階廊下",
+      "address": "0x00006C15",
+      "args": 10
+    },
+    "16": {
+      "name": "桜ヶ丘学園·一階廊下·夜の国",
+      "address": "0x00006E06",
+      "args": 10
+    },
+    "17": {
+      "name": "桜ヶ丘学園·二階廊下·夜の国",
+      "address": "0x00006EFF",
+      "args": 10
+    },
+    "18": {
+      "name": "桜ヶ丘学園·刻の終着駅·夜の国",
+      "address": "0x00006FF8",
+      "args": 10
+    },
+    "21": {
+      "name": "夜の遊園地·夜の国",
+      "address": "0x00007111",
+      "args": 10
+    },
+    "23": {
+      "name": "桜ヶ丘学園·校門前·夜の国",
+      "address": "0x00006298",
+      "args": 10
+    },
+    "24": {
+      "name": "桜ヶ丘学園·大雅の教室·夜の国",
+      "address": "0x000065A8",
+      "args": 10
+    },
+    "25": {
+      "name": "桜ヶ丘学園·時計塔の管理室·夜の国",
+      "address": "0x000068F9",
+      "args": 10
+    },
+    "31": {
+      "name": "千和のお店·店先",
+      "address": "0x000071F4",
+      "args": 10
+    },
+    "32": {
+      "name": "千和のお店·店内",
+      "address": "0x000073C2",
+      "args": 10
+    },
+    "33": {
+      "name": "千和のお店·千和の部屋",
+      "address": "0x00007584",
+      "args": 10
+    },
+    "34": {
+      "name": "千和のお店·父親の部屋",
+      "address": "0x00007734",
+      "args": 10
+    },
+    "35": {
+      "name": "千和のお店·廊下",
+      "address": "0x000078E4",
+      "args": 10
+    },
+    "36": {
+      "name": "千和のお店·店先·夜の国",
+      "address": "0x00007A69",
+      "args": 10
+    },
+    "43": {
+      "name": "夜月神社·社務所前",
+      "address": "0x00007B52",
+      "args": 10
+    },
+    "44": {
+      "name": "夜月神社·社務所前·夜の国",
+      "address": "0x00007CFD",
+      "args": 10
+    },
+    "45": {
+      "name": "夜月神社·石段",
+      "address": "0x00007DF4",
+      "args": 10
+    },
+    "46": {
+      "name": "夜月神社·石段·夜の国",
+      "address": "0x00007F9B",
+      "args": 10
+    },
+    "51": {
+      "name": "通学バスの中",
+      "address": "0x0000808E",
+      "args": 10
+    },
+    "61": {
+      "name": "参禅町·大通り",
+      "address": "0x00008288",
+      "args": 10
+    },
+    "62": {
+      "name": "参禅町·大通り·夜の国",
+      "address": "0x0000846D",
+      "args": 10
+    },
+    "63": {
+      "name": "参禅町·裏路地",
+      "address": "0x00008560",
+      "args": 10
+    },
+    "64": {
+      "name": "参禅町·裏路地·夜の国",
+      "address": "0x00008707",
+      "args": 10
+    },
+    "65": {
+      "name": "参禅町·大通り２",
+      "address": "0x000087FA",
+      "args": 10
+    },
+    "66": {
+      "name": "参禅町·大通り２·夜の国",
+      "address": "0x000089E1",
+      "args": 10
+    },
+    "67": {
+      "name": "参禅町·展望広場",
+      "address": "0x00008AD6",
+      "args": 10
+    },
+    "68": {
+      "name": "参禅町·展望広場·夜の国",
+      "address": "0x00008C7F",
+      "args": 11
+    },
+    "71": {
+      "name": "参禅町·公園",
+      "address": "0x00009071",
+      "args": 10
+    },
+    "72": {
+      "name": "参禅町·公園·夜の国",
+      "address": "0x00009254",
+      "args": 10
+    },
+    "73": {
+      "name": "参禅町·坂の道",
+      "address": "0x00009345",
+      "args": 10
+    },
+    "74": {
+      "name": "参禅町·坂の道·夜の国",
+      "address": "0x000094EC",
+      "args": 10
+    },
+    "75": {
+      "name": "参禅町·通学路",
+      "address": "0x000095DF",
+      "args": 10
+    },
+    "76": {
+      "name": "参禅町·通学路·夜の国",
+      "address": "0x000097EA",
+      "args": 10
+    },
+    "81": {
+      "name": "列車内",
+      "address": "0x000098DD",
+      "args": 10
+    },
+    "82": {
+      "name": "列車·客室車両",
+      "address": "0x000099C1",
+      "args": 10
+    },
+    "83": {
+      "name": "ナナちゃんの部屋",
+      "address": "0x00009AA1",
+      "args": 10
+    },
+    "84": {
+      "name": "扇形庫",
+      "address": "0x00009B83",
+      "args": 10
+    },
+    "85": {
+      "name": "列車·屋根",
+      "address": "0x00009C5B",
+      "args": 10
+    },
+    "101": {
+      "name": "空",
+      "address": "0x00009D60",
+      "args": 10
+    },
+    "1010": {
+      "name": "空（雨天）",
+      "address": "0x00009ED7",
+      "args": 10
+    },
+    "102": {
+      "name": "満月",
+      "address": "0x0000A04E",
+      "args": 10
+    },
+    "103": {
+      "name": "桜空",
+      "address": "0x0000A124",
+      "args": 10
+    },
+    "105": {
+      "name": "空·夜の国",
+      "address": "0x0000A2C3",
+      "args": 10
+    },
+    "106": {
+      "name": "満月·夜の国",
+      "address": "0x0000A393",
+      "args": 10
+    },
+    "107": {
+      "name": "桜空·夜の国",
+      "address": "0x0000A483",
+      "args": 11
+    },
+    "110": {
+      "name": "校舎見上げ",
+      "address": "0x0000A555",
+      "args": 10
+    },
+    "112": {
+      "name": "桜の木",
+      "address": "0x0000A79D",
+      "args": 10
+    },
+    "113": {
+      "name": "桜の木·夜の国",
+      "address": "0x0000A924",
+      "args": 10
+    },
+    "200": {
+      "name": "幻想の海",
+      "address": "0x0000AABE",
+      "args": 10
+    },
+    "201": {
+      "name": "海底",
+      "address": "0x0000AB52",
+      "args": 10
+    },
+    "220": {
+      "name": "闇",
+      "address": "0x0000ABB8",
+      "args": 10
+    },
+    "230": {
+      "name": "空·きな穴",
+      "address": "0x0000AC3C",
+      "args": 10
+    },
+    "231": {
+      "name": "空·きな穴２",
+      "address": "0x0000ACCE",
+      "args": 10
+    },
+    "300": {
+      "name": "砂漠",
+      "address": "0x0000AA00",
+      "args": 10
+    }
+  },
+  "characters": {
+    "小黑": {
+      "address": "0x00000004",
+      "aliases": {}
+    },
+    "春": {
+      "address": "0x000000DC",
+      "aliases": {}
+    },
+    "千和": {
+      "address": "0x000001B4",
+      "aliases": {}
+    },
+    "姬织": {
+      "address": "0x0000028C",
+      "aliases": {}
+    },
+    "真白": {
+      "address": "0x00000362",
+      "aliases": {}
+    },
+    "十夜": {
+      "address": "0x0000043A",
+      "aliases": {}
+    },
+    "朝日": {
+      "address": "0x00000512",
+      "aliases": {}
+    },
+    "梓咲": {
+      "address": "0x000005EA",
+      "aliases": {}
+    },
+    "七七": {
+      "address": "0x000006C2",
+      "aliases": {}
+    },
+    "智仁": {
+      "address": "0x0000079A",
+      "aliases": {}
+    },
+    "索尔": {
+      "address": "0x00000872",
+      "aliases": {
+        "一磨": 10,
+        "遠矢": 100
+      }
+    },
+    "纳哈特": {
+      "address": "0x000009D0",
+      "aliases": {}
+    },
+    "女孩子": {
+      "address": "0x00000AB0",
+      "aliases": {}
+    },
+    "大雅": {
+      "address": "0x00001784",
+      "aliases": {
+        "奏大雅": 10
+      }
+    }
+  },
+  "cg": {},
+  "extensions": {
+    "ssel": "0x0000BE1D",
+    "achieve_main": "0x0000C2CC",
+    "first": "0x0000C3B1",
+    "stride": 54,
+    "count": 69,
+    "gallery": "0x0000D23F"
+  },
+  "globals": {
+    "speaker": 227,
+    "speak_flag": 29,
+    "voice": 293,
+    "voice_extra": 294,
+    "volume": 295,
+    "selection": 103,
+    "bg_mode": 1255,
+    "bg_name": 63
+  },
+  "mapping_notes": {}
+}
